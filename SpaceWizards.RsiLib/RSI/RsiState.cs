@@ -5,6 +5,7 @@ using System.Linq;
 using JetBrains.Annotations;
 using Microsoft.Toolkit.Diagnostics;
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats.Gif;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
 using SpaceWizards.RsiLib.Directions;
@@ -195,6 +196,35 @@ public sealed class RsiState : IDisposable
             Delays[0].Add(frameData.FrameDelay / 100f);
             Frames[0, frame] = frameImage;
         }
+    }
+
+    /// <summary>
+    ///     Creates an animated image of this state to save as a gif. Its directions are next to each other.
+    /// </summary>
+    public Image<Rgba32> ToGif(RsiSize size)
+    {
+        var animation = RsiAnimation.Create(this);
+        var gif = new Image<Rgba32>(size.X * (int) Directions, size.Y);
+
+        for (var i = 0; i < animation.Frames.Count; i++)
+        {
+            using var image = new Image<Rgba32>(gif.Width, gif.Height);
+            for (var direction = 0; direction < animation.Frames[i].Length; direction++)
+            {
+                animation.Frames[i][direction]?.CopyTo(image, direction * size.X, 0, size);
+            }
+
+            var metadata = gif.Frames.AddFrame(image.Frames.RootFrame).Metadata.GetGifMetadata();
+            metadata.FrameDelay = Math.Max((int) Math.Round(animation.Delays[i] * 100), 1);
+
+            // Otherwise the last frame shows through transparent pixels
+            metadata.DisposalMethod = GifDisposalMethod.RestoreToBackground;
+        }
+
+        // The empty one that images are created with
+        gif.Frames.RemoveFrame(0);
+        gif.Metadata.GetGifMetadata().RepeatCount = 0;
+        return gif;
     }
 
     public void LoadImage(Image<Rgba32> image, RsiSize size)
