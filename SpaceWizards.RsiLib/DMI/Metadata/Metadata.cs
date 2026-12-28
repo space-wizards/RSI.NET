@@ -33,9 +33,7 @@ public class Metadata : IMetadata
 
         foreach (var dmiState in States)
         {
-            var frameAmount = dmiState.Delay?.Count ?? 1;
-            if (dmiState.Rewind)
-                frameAmount = frameAmount * 2 - 1;
+            var frameAmount = DmiState.GetPlayedFrames(dmiState.Delay?.Count ?? 1, dmiState.Rewind);
 
             var images = new Image<Rgba32>[8, frameAmount];
 
@@ -60,7 +58,7 @@ public class Metadata : IMetadata
 
             if (dmiState.Rewind)
             {
-                for (var frame = frameAmount - 1; frame > frameAmount / 2; frame--)
+                for (var frame = dmiState.Frames; frame < frameAmount; frame++)
                 {
                     for (var direction = 0; direction < (int) dmiState.Directions; direction++)
                     {
