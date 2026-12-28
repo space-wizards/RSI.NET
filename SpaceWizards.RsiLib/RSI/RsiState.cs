@@ -36,7 +36,7 @@ public sealed class RsiState : IDisposable
         Flags = flags;
 
         ImagePath = imagePath;
-        DelayLength = Delays is {Count: > 0} ? Delays[0].Count : 1;
+        DelayLength = Delays is {Count: > 0} ? Math.Max(Delays.Max(d => d.Count), 1) : 1;
         Frames = frames ?? new Image<Rgba32>[8, DelayLength];
 
         Guard.IsEqualTo(Frames.Length, 8 * DelayLength, "Frames.Length");
@@ -79,6 +79,9 @@ public sealed class RsiState : IDisposable
     /// </summary>
     public string? ImagePath { get; set; }
 
+    /// <summary>
+    ///     The amount of frames in the direction that has the most of them.
+    /// </summary>
     public int DelayLength { get; private set; }
 
     public Image<Rgba32>?[,] Frames { get; private set; }
@@ -90,6 +93,18 @@ public sealed class RsiState : IDisposable
         var columns = (int) Math.Round(sqrt);
 
         return (rows, columns);
+    }
+
+    /// <summary>
+    ///     The amount of frames that a direction has in the image. These may be different for every direction.
+    /// </summary>
+    private int GetFrameCount(int direction)
+    {
+        if (Delays == null || direction >= Delays.Count)
+            return DelayLength;
+
+        // Default delays of a single frame are saved as an empty list
+        return Math.Clamp(Delays[direction].Count, 1, DelayLength);
     }
 
     public Image<Rgba32> GetFullImage(RsiSize size)
@@ -204,7 +219,7 @@ public sealed class RsiState : IDisposable
 
         for (var direction = 0; direction < (int) Directions; direction++)
         {
-            for (var frame = 0; frame < DelayLength; frame++)
+            for (var frame = 0; frame < GetFrameCount(direction); frame++)
             {
                 var rectangle = new Rectangle(currentX, currentY, size.X, size.Y);
                 var crop = image.Clone(x => x.Crop(rectangle));
