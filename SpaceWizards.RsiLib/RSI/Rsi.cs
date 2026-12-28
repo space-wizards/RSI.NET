@@ -111,27 +111,39 @@ public sealed class Rsi : IDisposable
 
     public void SaveImagesToFolder(string rsiFolder)
     {
+        // Read every image that will be copied before writing any of them, as states may have swapped names
+        // and saving one would overwrite the image that another still has to be copied from.
+        var copies = new Dictionary<string, byte[]>();
+        foreach (var state in States)
+        {
+            if (state.ImagePath != null &&
+                state.ImagePath != Path.Combine(rsiFolder, $"{state.Name}.png") &&
+                !copies.ContainsKey(state.ImagePath) &&
+                File.Exists(state.ImagePath))
+            {
+                copies[state.ImagePath] = File.ReadAllBytes(state.ImagePath);
+            }
+        }
+
         foreach (var state in States)
         {
             OriginalStateNames.Remove(state.Name);
 
-            var image = state.GetFullImage(Size);
             var path = Path.Combine(rsiFolder, $"{state.Name}.png");
 
-            if (state.ImagePath == null || !File.Exists(state.ImagePath))
+            if (state.ImagePath == null || !copies.ContainsKey(state.ImagePath) && !File.Exists(state.ImagePath))
             {
+                using var image = state.GetFullImage(Size);
                 image.SaveAsPng(path);
             }
             else if (state.ImagePath != path)
             {
-                if (FileExtensions.IsCaseInsensitive() && state.ImagePath.Equals(path, OrdinalIgnoreCase))
-                {
-                    File.Move(state.ImagePath, path, true);
-                }
-                else
-                {
-                    File.Copy(state.ImagePath, path, true);
-                }
+                // Writing to an existing file would keep the casing of its name
+                File.Delete(path);
+                File.WriteAllBytes(path, copies[state.ImagePath]);
+
+                // The old file may be deleted below, or replaced by a new state with the old name on a later save
+                state.ImagePath = path;
             }
         }
 
