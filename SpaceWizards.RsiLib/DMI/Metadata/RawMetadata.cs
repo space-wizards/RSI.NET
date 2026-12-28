@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Text;
 using SpaceWizards.RsiLib.Directions;
 
 namespace SpaceWizards.RsiLib.DMI.Metadata;
@@ -49,7 +50,27 @@ public class RawMetadata
         }
 
         var split = current.Split('=', 2, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        return (split[0].Trim('"'), split[1].Trim('"'));
+        return (split[0].Trim('"'), Unquote(split[1]));
+    }
+
+    /// <summary>
+    ///     Removes the quotes around a value, and the backslashes that BYOND puts before any quotes and backslashes in it.
+    /// </summary>
+    private static string Unquote(string value)
+    {
+        if (value.Length < 2 || !value.StartsWith('"') || !value.EndsWith('"'))
+            return value;
+
+        var unquoted = new StringBuilder();
+        for (var i = 1; i < value.Length - 1; i++)
+        {
+            if (value[i] == '\\' && i + 1 < value.Length - 1)
+                i++;
+
+            unquoted.Append(value[i]);
+        }
+
+        return unquoted.ToString();
     }
 
     private bool TryTuple([NotNullWhen(true)] out string? key, [NotNullWhen(true)] out string? value)
@@ -187,6 +208,9 @@ public class RawMetadata
                 case "rewind":
                     state = state with {Rewind = true};
                     break;
+                case "movement":
+                    state = state with {Movement = value != "0"};
+                    break;
             }
 
             if (key == "state")
@@ -214,6 +238,12 @@ public class RawMetadata
         if (state.Delay?.Count > state.Frames)
         {
             state.Delay.RemoveRange(state.Frames, state.Delay.Count - state.Frames);
+        }
+
+        // It may also have less, the rest then have the default
+        while (state.Delay?.Count < state.Frames)
+        {
+            state.Delay.Add(0.1f);
         }
 
         return true;

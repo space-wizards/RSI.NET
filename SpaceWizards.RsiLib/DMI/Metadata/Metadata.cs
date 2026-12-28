@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
@@ -28,6 +29,7 @@ public class Metadata : IMetadata
     {
         var size = new RsiSize(Width, Height);
         var rsiStates = new List<RsiState>(States.Count);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var currentX = 0;
         var currentY = 0;
 
@@ -71,9 +73,35 @@ public class Metadata : IMetadata
             }
 
             var rsiState = dmiState.ToRsiState(images);
+            rsiState.Name = GetUniqueName(rsiState.Name, dmiState.Movement, names);
             rsiStates.Add(rsiState);
         }
 
         return new Rsi(Rsi.CurrentRsiVersion, size, rsiStates);
+    }
+
+    /// <summary>
+    ///     DMI states can share a name, most often when one of them is shown while moving.
+    ///     RSI states can't, as each is saved to a file with its name. Casing also doesn't tell files apart on every system.
+    /// </summary>
+    private static string GetUniqueName(string name, bool movement, HashSet<string> names)
+    {
+        if (names.Add(name))
+            return name;
+
+        if (movement)
+        {
+            name = $"{name}-moving";
+            if (names.Add(name))
+                return name;
+        }
+
+        var number = 2;
+        while (!names.Add($"{name}-{number}"))
+        {
+            number++;
+        }
+
+        return $"{name}-{number}";
     }
 }
